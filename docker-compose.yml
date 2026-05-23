@@ -1,0 +1,59 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: ecom-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: ecommerce
+      MYSQL_USER: ecom
+      MYSQL_PASSWORD: ecompassword
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-prootpassword"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./EcomSB
+    container_name: ecom-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "5000:5000"
+    environment:
+      PORT: 5000
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/ecommerce?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: ecom
+      SPRING_DATASOURCE_PASSWORD: ecompassword
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_JPA_HIBERNATE_DIALECT: org.hibernate.dialect.MySQLDialect
+      H2_CONSOLE_ENABLED: "false"
+      FRONTEND_URL: http://localhost:8080
+      IMAGE_BASE_URL: http://localhost:5000/images
+      PROJECT_IMAGE: /app/images
+    volumes:
+      - backend_images:/app/images
+
+  frontend:
+    build:
+      context: ./EcomFrontEnd/ecom-frontend
+      args:
+        VITE_BACK_END_URL: http://localhost:5000
+    container_name: ecom-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+
+volumes:
+  mysql_data:
+  backend_images:
